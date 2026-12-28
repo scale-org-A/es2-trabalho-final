@@ -1,0 +1,95 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: ${SERVICE_NAME:api-gateway}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: agent-service-route
+              uri: lb://agent-service
+              predicates:
+                - Path=/api/v1/agents/**
+              filters:
+                - StripPrefix=1
+                - name: CircuitBreaker
+                  args:
+                    name: agentServiceCB
+                    fallbackUri: forward:/fallback/agents
+            - id: memory-service-route
+              uri: lb://memory-service
+              predicates:
+                - Path=/api/v1/memory/**
+              filters:
+                - StripPrefix=1
+                - name: CircuitBreaker
+                  args:
+                    name: memoryServiceCB
+                    fallbackUri: forward:/fallback/memory
+            - id: retrieval-service-route
+              uri: lb://retrieval-service
+              predicates:
+                - Path=/api/v1/retrieval/**
+              filters:
+                - StripPrefix=1
+                - name: CircuitBreaker
+                  args:
+                    name: retrievalServiceCB
+                    fallbackUri: forward:/fallback/retrieval
+            - id: tool-registry-route
+              uri: lb://tool-registry
+              predicates:
+                - Path=/api/v1/tools/**
+              filters:
+                - StripPrefix=1
+                - name: CircuitBreaker
+                  args:
+                    name: toolRegistryCB
+                    fallbackUri: forward:/fallback/tools
+            - id: llm-gateway-route
+              uri: lb://llm-gateway
+              predicates:
+                - Path=/api/v1/llm/**
+              filters:
+                - StripPrefix=1
+                - name: CircuitBreaker
+                  args:
+                    name: llmGatewayCB
+                    fallbackUri: forward:/fallback/llm
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+
+management:
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+  opentelemetry:
+    resource-attributes:
+      service.name: ${spring.application.name}
+      deployment.environment: ${DEPLOYMENT_ENVIRONMENT:local}
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 5
+        minimum-number-of-calls: 2
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 20s

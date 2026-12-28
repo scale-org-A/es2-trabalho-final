@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-config
+  namespace: platform-agents
+data:
+  DEPLOYMENT_ENVIRONMENT: kubernetes
+  TRACING_SAMPLING_PROBABILITY: "1.0"
+  OTEL_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+  EUREKA_URL: http://name-server:8761/eureka
+
+  DEFAULT_MODEL: llama3
+  AGENT_DEFAULT_MODEL: llama3
+  AGENT_USE_MOCKS: "false"
+  AGENT_TIMEOUT_MS: "18000"
+
+  LITELLM_PROVIDER: ollama
+  LITELLM_API_BASE: http://ollama:11434
+  LLM_ALLOWED_MODELS: llama3
+  LLM_MAX_CONCURRENT_REQUESTS: "4"
+  LLM_WARMUP_ENABLED: "true"
+  OLLAMA_AUTO_PULL_MODEL: "true"
+  OLLAMA_PULL_TIMEOUT_SECONDS: "900"
+
+  LLM_GATEWAY_URL: http://llm-gateway:8082
+  MEMORY_SERVICE_URL: http://memory-service:8083
+  RETRIEVAL_SERVICE_URL: http://retrieval-service:8084
+  TOOL_REGISTRY_URL: http://tool-registry:8085
+
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: memory_db
+  DATABASE_URL: jdbc:postgresql://postgres:5432/tool_registry
+
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: "5672"
+
+  OLLAMA_URL: http://ollama:11434
+  CHROMA_HOST: http://chromadb
+  CHROMA_PORT: "8000"
+  VECTOR_DB_URL: http://chromadb:8000
+  EMBEDDING_MODEL: embeddinggemma
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: platform-agents
+data:
+  01-create-databases.sql: |
+    CREATE DATABASE tool_registry;
+    CREATE DATABASE memory_db;

@@ -1,0 +1,77 @@
+services:
+  name-server:
+    build:
+      context: ./name-server
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  chromadb:
+    image: chromadb/chroma:1.5.3
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma-data:/data
+
+  llm-gateway:
+    build:
+      context: ./llm-gateway
+    restart: unless-stopped
+    environment:
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: 8082
+      LITELLM_PROVIDER: ollama
+      LITELLM_API_BASE: http://ollama:11434
+      DEFAULT_MODEL: ${DEFAULT_MODEL:-llama3}
+      LLM_ALLOWED_MODELS: ${LLM_ALLOWED_MODELS:-llama3}
+      OLLAMA_AUTO_PULL_MODEL: "true"
+      EUREKA_URL: http://name-server:8761/eureka
+      EUREKA_INSTANCE_HOST: llm-gateway
+    ports:
+      - "8082:8082"
+    depends_on:
+      name-server:
+        condition: service_started
+      ollama:
+        condition: service_healthy
+
+  retrieval-service:
+    build:
+      context: ./retrieval-service
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: 8084
+      OLLAMA_URL: http://ollama:11434
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-embeddinggemma}
+      CHROMA_HOST: http://chromadb
+      CHROMA_PORT: 8000
+      VECTOR_DB_URL: http://chromadb:8000
+      EUREKA_URL: http://name-server:8761/eureka
+    ports:
+      - "8084:8084"
+    depends_on:
+      name-server:
+        condition: service_started
+      ollama:
+        condition: service_healthy
+      chromadb:
+        condition: service_started
+
+volumes:
+  ollama-data:
+  chroma-data:
